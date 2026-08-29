@@ -1,5 +1,8 @@
-const MinHeapMethods=require("./MinHeap")
-const Types = require("./Types")
+--!strict
+type SudokuMethods={
+    NewBoard:()->buffer,
+    Generate:(seed:number?)->()->{number},
+}
 
 const RowSize=9;
 const SudokuSize=RowSize^2
@@ -11,21 +14,6 @@ const Terminator=0b0
 
 const SudokuMethods={}
 
-const function _GetCellEntropy(cell:number):number
-	const arr=table.create(CellBitSize)
-	local n=0
-
-	while n<=CellBitSize do
-		const bit=bit32.extract(cell,n,1)
-		if bit==0b1 then
-			arr[n+1]=bit
-		end
-		n+=1
-	end
-
-	return #arr
-end
-
 const function _GetCellSuperposition(cell:number):{number}
 	const t=table.create(CellBitSize)
 
@@ -34,7 +22,7 @@ const function _GetCellSuperposition(cell:number):{number}
 		if bit32.band(cell,b)~=0 then t[#t+1]=i end
 	end
 
-	return t
+	return t :: {number}
 end
 
 const function _BakeAdjacentCells(board:buffer):{{number}}
@@ -61,26 +49,22 @@ const function _BakeAdjacentCells(board:buffer):{{number}}
 		t[i*CellBitSize]=adj
 	end
 
-	return t
+	return t :: {{number}}
 end
 
-const function _Propagate(board:buffer,adjCells:{number},entropy_heap:{Types.Key},pos:number,value:number):()
+const function _Propagate(board:buffer,adjCells:{{number}},pos:number,value:number)
 	const cell=buffer.readbits(board,pos,CellBitSize)
-	const adjacents=adjCells[pos]
+	const adjacents:{number}=adjCells[pos]
 	
 	for _,id in adjacents do
 		const adjCell=buffer.readbits(board,id*CellBitSize,CellBitSize)
 		const newCell=bit32.band(adjCell,bit32.bnot(bit32.lshift(0b1,value-1)))
 
-		if newCell~=adjCell then
-			const entropy=_GetCellEntropy(newCell)
-			buffer.writebits(board,id*CellBitSize,CellBitSize,newCell)
-			MinHeapMethods.Push(entropy_heap,{pos=id*CellBitSize,entropy=entropy})
-		end
+		if newCell~=adjCell then buffer.writebits(board,id*CellBitSize,CellBitSize,newCell) end
 	end
 end
 
-function SudokuMethods.NewBoard():buffer 
+function SudokuMethods.NewBoard() 
 	const board=buffer.create(BufferSize)
 	const frac=math.ceil((BufferSize%1)*8)
 
@@ -89,32 +73,25 @@ function SudokuMethods.NewBoard():buffer
 	return board
 end
 
-function SudokuMethods.Generate(seed:number?):Types.Return
+function SudokuMethods.Generate(seed:number?)
 	return coroutine.wrap(function()
 		math.randomseed(seed or os.clock())
 
 		const board=SudokuMethods.NewBoard()
 		const baked=_BakeAdjacentCells(board) 
-		const entropy_heap,results=table.create(SudokuSize),table.create(SudokuSize)
+		const results=table.create(SudokuSize)
 
-		for i=0,SudokuSize-1 do MinHeapMethods.Push(entropy_heap,{pos=i*CellBitSize,entropy=9}) end
-		print(entropy_heap)
+		for i=0,SudokuSize-1 do
+			const key=i*CellBitSize
+			const currentCell=buffer.readbits(board,key,CellBitSize)
 
-		for _=1,SudokuSize do
-			const key=MinHeapMethods.Pop(entropy_heap)
-			const currentCell=buffer.readbits(board,key.pos,CellBitSize)
-
-			const cellSuperpos=_GetCellSuperposition(currentCell)
+			const cellSuperpos= _GetCellSuperposition(currentCell)
 			const vrandom=cellSuperpos[math.random(1,#cellSuperpos)]
 			const newCell=bit32.lshift(0b1,vrandom-1)
+			results[i+1]=vrandom
 
-			buffer.writebits(board,key.pos,CellBitSize,newCell)
-			_Propagate(board, baked, entropy_heap, key.pos, vrandom)
-		end
-
-		for i=0,SudokuSize-1 do 
-			const cell=buffer.readbits(board,i*CellBitSize,9)
-			results[i+1]=bit32.countrz(cell)+1
+			buffer.writebits(board,key,CellBitSize,newCell)
+			_Propagate(board,baked,key,vrandom)
 		end
 
 		coroutine.yield(results)
