@@ -1,1 +1,1 @@
-# sudoku maker with a Wave Function Collapse algorithm
+# sudoku maker with a dfs backtracking algorithm
