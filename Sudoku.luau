@@ -48,7 +48,6 @@ const function _BakeAdjacentCells(board:buffer):{{number}}
 	const t=table.create(SudokuSize)
 	const n=(RowSize/3)^2+((4/3)*RowSize)-1
 
-	-- i vibecoded this part, sorry
 	for i=0,SudokuSize-1 do
 		const adj=table.create(n)
 		const row,column=i//RowSize,i%RowSize
