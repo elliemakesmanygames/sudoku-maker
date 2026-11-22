@@ -1,3 +1,5 @@
+# sudoku maker
+
 sudoku maker with a dfs backtracking algorithm
 
 # License
